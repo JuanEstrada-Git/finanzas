@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard (LocalStorage + Chart.js)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="min-h-screen bg-slate-50">
+    <header class="sticky top-0 z-10 border-b bg-white">
+        <div class="mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
+            <h1 class="text-lg sm:text-xl font-semibold">Dashboard de Ingresos y Egresos</h1>
+            <nav class="text-sm">
+                <a href="./index.html" class="text-slate-600 hover:underline">← Volver al formulario</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-8 space-y-6">
+        <!-- KPIs -->
+        <section class="grid sm:grid-cols-3 gap-4">
+            <div class="rounded-xl border bg-white p-5">
+                <p class="text-xs text-slate-500">Ingresos</p>
+                <p id="kpiIng" class="text-xl font-semibold">—</p>
+            </div>
+            <div class="rounded-xl border bg-white p-5">
+                <p class="text-xs text-slate-500">Egresos</p>
+                <p id="kpiEgr" class="text-xl font-semibold">—</p>
+            </div>
+            <div class="rounded-xl border bg-white p-5">
+                <p class="text-xs text-slate-500">Balance</p>
+                <p id="kpiBal" class="text-xl font-semibold">—</p>
+            </div>
+        </section>
+
+        <!-- Filtros -->
+        <section class="rounded-xl border bg-white p-5">
+            <div class="flex flex-wrap items-end gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Desde</label>
+                    <input id="fDesde" type="date" class="rounded-lg border-slate-300">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Hasta</label>
+                    <input id="fHasta" type="date" class="rounded-lg border-slate-300">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Proyecto</label>
+                    <select id="fProyecto" class="rounded-lg border-slate-300">
+                        <option value="">Todos</option>
+                    </select>
+                </div>
+                <button id="btnFiltrar" class="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm">Aplicar</button>
+                <button id="btnLimpiar" class="rounded-lg border px-4 py-2 text-sm">Limpiar</button>
+            </div>
+        </section>
+
+        <!-- Charts -->
+        <section class="grid lg:grid-cols-2 gap-6">
+            <div class="rounded-xl border bg-white p-5">
+                <h2 class="text-sm font-medium mb-3">Ingresos vs Egresos por mes</h2>
+                <canvas id="barMes"></canvas>
+            </div>
+            <div class="rounded-xl border bg-white p-5">
+                <h2 class="text-sm font-medium mb-3">Distribución por categoría</h2>
+                <canvas id="pieCat"></canvas>
+            </div>
+        </section>
+
+        <!-- Alertas -->
+        <section class="rounded-xl border bg-white p-5">
+            <h2 class="text-sm font-medium mb-3">Alertas</h2>
+            <ul id="alertList" class="list-disc pl-5 text-sm space-y-1"></ul>
+            <p id="noAlerts" class="text-sm text-slate-500">Sin alertas.</p>
+        </section>
+    </main>
+
+    <script>
+        const stateKey = "movimientosDemo";
+        const COP = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
+        const getData = () => { try { return JSON.parse(localStorage.getItem(stateKey)) || [] } catch { return [] } };
+        const inRange = (d, d1, d2) => (!d1 || d >= d1) && (!d2 || d <= d2);
+
+        // Load proyectos into filter
+        (function initProyectoFilter() {
+            const proyectos = Array.from(new Set(getData().map(x => x.proyecto).filter(Boolean)));
+            const fProyecto = document.getElementById("fProyecto");
+            proyectos.forEach(p => fProyecto.insertAdjacentHTML("beforeend", `<option>${p}</option>`));
+        })();
+
+        function compute(data, desde = null, hasta = null, proyecto = "") {
+            const fd = desde ? new Date(desde) : null;
+            const fh = hasta ? new Date(hasta) : null;
+            const filtered = data.filter(x => {
+                const dx = new Date(x.fecha);
+                return inRange(dx, fd, fh) && (!proyecto || x.proyecto === proyecto);
+            });
+
+            let ing = 0, egr = 0;
+            filtered.forEach(x => x.tipo === "Ingreso" ? ing += x.monto : egr += x.monto);
+
+            const byMonth = {};
+            filtered.forEach(x => {
+                const m = x.fecha.slice(0, 7); // YYYY-MM
+                byMonth[m] ||= { ing: 0, egr: 0 };
+                x.tipo === "Ingreso" ? byMonth[m].ing += x.monto : byMonth[m].egr += x.monto;
+            });
+
+            const byCat = {};
+            filtered.filter(x => x.tipo === "Egreso").forEach(x => {
+                byCat[x.categoria] = (byCat[x.categoria] || 0) + x.monto;
+            });
+
+            return { filtered, ing, egr, byMonth, byCat };
+        }
+
+        function buildAlerts(rows) {
+            const ul = document.getElementById("alertList");
+            const no = document.getElementById("noAlerts");
+            ul.innerHTML = ""; let count = 0;
+
+            const today = new Date(); const weekMS = 7 * 24 * 60 * 60 * 1000;
+
+            rows.filter(x => x.tipo === "Egreso").forEach(x => {
+                const dx = new Date(x.fecha);
+                if (dx < today) {
+                    count++;
+                    ul.insertAdjacentHTML("beforeend", `<li>Egreso vencido: ${x.categoria} (${COP.format(x.monto)}) del ${x.fecha}</li>`);
+                }
+            });
+
+            const byKey = {};
+            rows.forEach(x => {
+                if (!byKey[x.categoria]) byKey[x.categoria] = [];
+                byKey[x.categoria].push(x);
+            });
+            Object.keys(byKey).forEach(cat => {
+                const arr = byKey[cat].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+                for (let i = 1; i < arr.length; i++) {
+                    const a = arr[i - 1], b = arr[i];
+                    const delta = Math.abs(new Date(b.fecha) - new Date(a.fecha));
+                    if (a.monto === b.monto && delta <= weekMS) {
+                        count++;
+                        ul.insertAdjacentHTML("beforeend", `<li>Movimiento repetido: ${cat} ${COP.format(b.monto)} (${a.fecha} y ${b.fecha})</li>`);
+                    }
+                }
+            });
+
+            no.classList.toggle("hidden", count > 0);
+        }
+
+        let bar, pie;
+        function renderCharts(byMonth, byCat) {
+            const labels = Object.keys(byMonth).sort();
+            const ing = labels.map(m => byMonth[m].ing);
+            const egr = labels.map(m => byMonth[m].egr);
+
+            const ctx1 = document.getElementById("barMes");
+            const ctx2 = document.getElementById("pieCat");
+            if (bar) bar.destroy(); if (pie) pie.destroy();
+
+            bar = new Chart(ctx1, {
+                type: "bar",
+                data: { labels, datasets: [{ label: "Ingresos", data: ing }, { label: "Egresos", data: egr }] },
+                options: { responsive: true, interaction: { mode: "index" } }
+            });
+
+            const catLabels = Object.keys(byCat);
+            const catVals = catLabels.map(k => byCat[k]);
+            pie = new Chart(ctx2, {
+                type: "pie",
+                data: { labels: catLabels, datasets: [{ data: catVals }] },
+                options: { responsive: true }
+            });
+        }
+
+        function refresh() {
+            const d = document.getElementById("fDesde").value;
+            const h = document.getElementById("fHasta").value;
+            const p = document.getElementById("fProyecto").value;
+
+            const data = getData();
+            const { filtered, ing, egr, byMonth, byCat } = compute(data, d, h, p);
+
+            document.getElementById("kpiIng").textContent = COP.format(ing);
+            document.getElementById("kpiEgr").textContent = COP.format(egr);
+            document.getElementById("kpiBal").textContent = COP.format(ing - egr);
+
+            renderCharts(byMonth, byCat);
+            buildAlerts(filtered);
+        }
+
+        document.getElementById("btnFiltrar").addEventListener("click", refresh);
+        document.getElementById("btnLimpiar").addEventListener("click", () => {
+            document.getElementById("fDesde").value = "";
+            document.getElementById("fHasta").value = "";
+            document.getElementById("fProyecto").value = "";
+            refresh();
+        });
+
+        // Initial render
+        refresh();
+
+        // -------- Notifications from index.html --------
+        // Instant: storage event fires in this tab when other tab changes lastSubmissionAt
+        window.addEventListener("storage", (e) => {
+            if (e.key === "lastSubmissionAt") {
+                showNotification("Nuevo movimiento registrado");
+                refresh();
+            }
+        });
+
+        // Fallback: poll every 3s in case browser doesn't fire storage (rare)
+        let lastSeen = Number(localStorage.getItem("lastSubmissionAt") || 0);
+        function checkNewSubmissions() {
+            const current = Number(localStorage.getItem("lastSubmissionAt") || 0);
+            if (current > lastSeen) {
+                lastSeen = current;
+                showNotification("Nuevo movimiento registrado");
+                refresh();
+            }
+        }
+        setInterval(checkNewSubmissions, 3000);
+
+        function showNotification(msg) {
+            const box = document.createElement("div");
+            box.className = "fixed right-6 bottom-6 bg-emerald-600 text-white px-4 py-2 rounded-xl shadow-lg";
+            box.textContent = msg;
+            document.body.appendChild(box);
+            setTimeout(() => box.remove(), 3000);
+        }
+    </script>
+</body>
+
+</html>

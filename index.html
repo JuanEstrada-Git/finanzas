@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Registro de Ingresos y Egresos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { theme: { extend: { boxShadow: { soft: "0 10px 30px -10px rgba(0,0,0,.25)" } } } }
+    </script>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 text-slate-800">
+    <header class="sticky top-0 z-10 border-b bg-white/80 backdrop-blur">
+        <div class="mx-auto max-w-6xl px-4 py-4 flex items-center justify-between">
+            <h1 class="text-lg sm:text-xl font-semibold tracking-tight">Gestión de Ingresos y Egresos</h1>
+            <nav class="text-xs sm:text-sm">
+                <a href="./dashboard.html" class="text-slate-600 hover:underline">Ir al dashboard →</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-4 py-8">
+        <div class="grid gap-6 md:grid-cols-2">
+            <!-- Card: Form -->
+            <section class="bg-white rounded-2xl shadow-soft border">
+                <div class="p-6 border-b">
+                    <h2 class="text-xl font-semibold">Registrar movimiento</h2>
+                    <p class="text-sm text-slate-500 mt-1">Completa los campos y guarda. Validaciones básicas incluidas.
+                    </p>
+                </div>
+
+                <form id="movForm" class="p-6 space-y-5" novalidate>
+                    <!-- Fecha -->
+                    <div>
+                        <label for="fecha" class="block text-sm font-medium mb-1">Fecha <span
+                                class="text-red-600">*</span></label>
+                        <input id="fecha" name="fecha" type="date" required
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                        <p data-err="fecha" class="hidden mt-1 text-xs text-red-600">Selecciona una fecha válida.</p>
+                    </div>
+
+                    <!-- Tipo -->
+                    <div>
+                        <label for="tipo" class="block text-sm font-medium mb-1">Tipo <span
+                                class="text-red-600">*</span></label>
+                        <select id="tipo" name="tipo" required
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                            <option value="">— Selecciona —</option>
+                            <option value="Ingreso">Ingreso</option>
+                            <option value="Egreso">Egreso</option>
+                        </select>
+                        <p data-err="tipo" class="hidden mt-1 text-xs text-red-600">Selecciona Ingreso o Egreso.</p>
+                    </div>
+
+                    <!-- Categoría -->
+                    <div>
+                        <label for="categoria" class="block text-sm font-medium mb-1">Categoría <span
+                                class="text-red-600">*</span></label>
+                        <select id="categoria" name="categoria" required
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500"></select>
+                        <p data-err="categoria" class="hidden mt-1 text-xs text-red-600">Selecciona una categoría.</p>
+                    </div>
+
+                    <!-- Proyecto -->
+                    <div>
+                        <label for="proyecto" class="block text-sm font-medium mb-1">Proyecto</label>
+                        <select id="proyecto" name="proyecto"
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500"></select>
+                    </div>
+
+                    <!-- Responsable -->
+                    <div>
+                        <label for="responsable" class="block text-sm font-medium mb-1">Responsable</label>
+                        <input id="responsable" name="responsable" type="text" placeholder="Nombre y apellido"
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500">
+                    </div>
+
+                    <!-- Monto (COP) -->
+                    <div>
+                        <label for="monto" class="block text-sm font-medium mb-1">
+                            Monto (COP) <span class="text-red-600">*</span>
+                        </label>
+                        <input id="monto" name="monto" type="text" inputmode="numeric" placeholder="$ 0"
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500"
+                            required>
+                        <p data-err="monto" class="hidden mt-1 text-xs text-red-600">Ingresa un monto mayor a 0.</p>
+                        <p class="mt-1 text-xs text-slate-500">Se formatea automáticamente como moneda colombiana.</p>
+
+                        <!-- Estado preview -->
+                        <p class="mt-2 text-xs text-slate-500">Estado: <span id="estadoPreview">—</span></p>
+                    </div>
+
+                    <!-- Notas -->
+                    <div>
+                        <label for="notas" class="block text-sm font-medium mb-1">Notas</label>
+                        <textarea id="notas" name="notas" rows="3" placeholder="Detalle opcional"
+                            class="w-full rounded-xl border-slate-300 focus:border-slate-500 focus:ring-slate-500"></textarea>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center gap-3 pt-2">
+                        <button type="submit"
+                            class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-white text-sm font-medium hover:bg-slate-800 active:scale-[.99] transition">
+                            Guardar
+                        </button>
+                        <button type="button" id="resetBtn"
+                            class="inline-flex items-center justify-center rounded-xl border px-4 py-2 text-sm font-medium hover:bg-slate-50">
+                            Limpiar
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Card: Resumen -->
+            <aside class="bg-white rounded-2xl shadow-soft border">
+                <div class="p-6 border-b">
+                    <h2 class="text-xl font-semibold">Resumen y últimos movimientos</h2>
+                    <p class="text-sm text-slate-500 mt-1">Datos guardados en tu navegador (localStorage).</p>
+                </div>
+
+                <div class="p-6 space-y-5">
+                    <!-- Totales -->
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="rounded-xl border p-4 text-center">
+                            <p class="text-xs text-slate-500">Ingresos</p>
+                            <p id="sumIngresos" class="text-base font-semibold">—</p>
+                        </div>
+                        <div class="rounded-xl border p-4 text-center">
+                            <p class="text-xs text-slate-500">Egresos</p>
+                            <p id="sumEgresos" class="text-base font-semibold">—</p>
+                        </div>
+                        <div class="rounded-xl border p-4 text-center">
+                            <p class="text-xs text-slate-500">Balance</p>
+                            <p id="sumBalance" class="text-base font-semibold">—</p>
+                        </div>
+                    </div>
+
+                    <!-- Tabla -->
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="text-left text-slate-500">
+                                <tr>
+                                    <th class="py-2 pr-4">Fecha</th>
+                                    <th class="py-2 pr-4">Tipo</th>
+                                    <th class="py-2 pr-4">Categoría</th>
+                                    <th class="py-2 pr-4">Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rows" class="align-top"></tbody>
+                        </table>
+                    </div>
+
+                    <button id="clearData"
+                        class="rounded-xl border px-3 py-2 text-xs text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-300">
+                        Borrar datos locales
+                    </button>
+
+                    <!-- Pendientes de aprobación -->
+                    <div id="aprobBox" class="mt-6 border-t pt-4"></div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 hidden">
+        <div class="rounded-xl border bg-white px-4 py-3 shadow-soft text-sm">
+            <span id="toastMsg">Guardado</span>
+        </div>
+    </div>
+
+    <script>
+        // ---------- Config ----------
+        const categorias = [
+            "Renta", "Servicios públicos", "Honorarios", "Mantenimiento", "Transporte",
+            "Impuestos", "Licencias/Software", "Otros"
+        ];
+        const proyectos = ["General", "Proyecto A", "Proyecto B", "Proyecto C"];
+        const UMBRAL_APROBACION = 2_000_000; // egresos >= requieren aprobación
+        const stateKey = "movimientosDemo";
+
+        // ---------- Helpers ----------
+        const fmtCOP = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
+        const $ = (s) => document.querySelector(s);
+        const $$ = (s) => document.querySelectorAll(s);
+        const getData = () => { try { return JSON.parse(localStorage.getItem(stateKey)) || [] } catch { return [] } };
+        const setData = (arr) => localStorage.setItem(stateKey, JSON.stringify(arr));
+        const sanitizeToNumber = (str) => Number((str || "").toString().replace(/[^\d]/g, "") || 0);
+
+        function toast(msg = "Guardado") {
+            const t = $("#toast"); $("#toastMsg").textContent = msg; t.classList.remove("hidden");
+            setTimeout(() => t.classList.add("hidden"), 1600);
+        }
+        function fillSelect(id, items, placeholder = "— Selecciona —") {
+            const sel = $(id);
+            sel.innerHTML = `<option value="">${placeholder}</option>` + items.map(v => `<option value="${v}">${v}</option>`).join("");
+        }
+
+        function updateSummary() {
+            const data = getData();
+            let ing = 0, egr = 0;
+            data.forEach(d => d.tipo === "Ingreso" ? ing += d.monto : egr += d.monto);
+            $("#sumIngresos").textContent = fmtCOP.format(ing);
+            $("#sumEgresos").textContent = fmtCOP.format(egr);
+            $("#sumBalance").textContent = fmtCOP.format(ing - egr);
+
+            const tbody = $("#rows"); tbody.innerHTML = "";
+            data.slice(-8).reverse().forEach(d => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+          <td class="py-2 pr-4 whitespace-nowrap">${d.fecha}</td>
+          <td class="py-2 pr-4">${d.tipo}${d.estado ? ` · <span class="text-xs text-slate-500">${d.estado}</span>` : ""}</td>
+          <td class="py-2 pr-4">${d.categoria}</td>
+          <td class="py-2 pr-4 font-medium ${d.tipo === "Ingreso" ? "text-emerald-700" : "text-rose-700"}">
+            ${fmtCOP.format(d.monto)}
+          </td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function computeEstado(p) {
+            if (p.tipo === "Egreso" && p.monto >= UMBRAL_APROBACION) return "Aprobación requerida";
+            return "Registrado";
+        }
+
+        function renderPendientes() {
+            const box = $("#aprobBox");
+            const data = getData().filter(x => x.estado === "Aprobación requerida");
+            box.innerHTML = `
+        <h3 class="text-sm font-semibold mb-2">Pendientes de aprobación (${data.length})</h3>
+        <div id="aprobList" class="space-y-2"></div>`;
+            const list = $("#aprobList");
+            data.forEach(x => {
+                const row = document.createElement("div");
+                row.className = "flex items-center justify-between rounded-lg border p-3";
+                row.innerHTML = `
+          <div class="text-sm">
+            <div>${x.fecha} · ${x.categoria} · ${x.proyecto || "General"}</div>
+            <div class="font-medium">${x.tipo}: ${fmtCOP.format(x.monto)}</div>
+          </div>
+          <div class="flex gap-2">
+            <button data-act="approve" data-id="${x.ts}" class="rounded-lg bg-emerald-600 text-white px-3 py-1 text-xs">Aprobar</button>
+            <button data-act="reject" data-id="${x.ts}" class="rounded-lg bg-rose-600 text-white px-3 py-1 text-xs">Rechazar</button>
+          </div>`;
+                list.appendChild(row);
+            });
+            list?.addEventListener("click", (e) => {
+                const b = e.target.closest("button"); if (!b) return;
+                const id = Number(b.dataset.id), act = b.dataset.act;
+                const all = getData(); const i = all.findIndex(x => x.ts === id);
+                if (i >= 0) {
+                    all[i].estado = act === "approve" ? "Aprobado" : "Rechazado";
+                    setData(all); updateSummary(); renderPendientes(); toast(`Movimiento ${act === "approve" ? "aprobado" : "rechazado"}`);
+                }
+            });
+        }
+
+        // ---------- Init ----------
+        document.addEventListener("DOMContentLoaded", () => {
+            fillSelect("#categoria", categorias);
+            fillSelect("#proyecto", proyectos, "— Opcional —");
+            $("#fecha").valueAsDate = new Date();
+
+            const monto = $("#monto");
+            const estadoPrev = $("#estadoPreview");
+            function refreshEstadoPreview() {
+                const est = computeEstado({ tipo: $("#tipo").value, monto: sanitizeToNumber($("#monto").value) });
+                estadoPrev.textContent = $("#tipo").value ? est : "—";
+            }
+            monto.addEventListener("input", () => { monto.value = sanitizeToNumber(monto.value).toString(); refreshEstadoPreview(); });
+            monto.addEventListener("blur", () => { const n = sanitizeToNumber(monto.value); monto.value = n ? fmtCOP.format(n) : ""; refreshEstadoPreview(); });
+            monto.addEventListener("focus", () => { monto.value = sanitizeToNumber(monto.value) || ""; });
+            $("#tipo").addEventListener("change", refreshEstadoPreview);
+
+            $("#movForm").addEventListener("submit", (e) => {
+                e.preventDefault(); $$("[data-err]").forEach(el => el.classList.add("hidden"));
+                const payload = {
+                    fecha: $("#fecha").value?.trim(),
+                    tipo: $("#tipo").value,
+                    categoria: $("#categoria").value,
+                    proyecto: $("#proyecto").value,
+                    responsable: $("#responsable").value?.trim(),
+                    monto: sanitizeToNumber($("#monto").value),
+                    notas: $("#notas").value?.trim(),
+                    ts: Date.now()
+                };
+                payload.estado = computeEstado(payload);
+
+                let valid = true;
+                if (!payload.fecha) { $('[data-err="fecha"]').classList.remove("hidden"); valid = false; }
+                if (!payload.tipo) { $('[data-err="tipo"]').classList.remove("hidden"); valid = false; }
+                if (!payload.categoria) { $('[data-err="categoria"]').classList.remove("hidden"); valid = false; }
+                if (!payload.monto || payload.monto <= 0) { $('[data-err="monto"]').classList.remove("hidden"); valid = false; }
+                if (!valid) return;
+
+                const data = getData(); data.push(payload); setData(data);
+
+                // 🔔 Notificación para dashboard (storage event en otras pestañas)
+                localStorage.setItem("lastSubmissionAt", String(payload.ts));
+
+                updateSummary(); renderPendientes(); toast("Movimiento guardado (local)");
+
+                // Reset mínimo
+                $("#tipo").value = ""; $("#categoria").value = ""; $("#responsable").value = "";
+                $("#monto").value = ""; $("#notas").value = ""; estadoPrev.textContent = "—"; $("#monto").focus();
+            });
+
+            $("#resetBtn").addEventListener("click", () => {
+                $("#movForm").reset(); $("#fecha").valueAsDate = new Date(); $$("[data-err]").forEach(el => el.classList.add("hidden"));
+                $("#estadoPreview").textContent = "—";
+            });
+
+            $("#clearData").addEventListener("click", () => {
+                if (confirm("¿Borrar todos los movimientos guardados localmente?")) {
+                    localStorage.removeItem(stateKey); updateSummary(); renderPendientes(); toast("Datos locales borrados");
+                }
+            });
+
+            updateSummary(); renderPendientes(); $("#estadoPreview").textContent = "—";
+        });
+    </script>
+</body>
+
+</html>
